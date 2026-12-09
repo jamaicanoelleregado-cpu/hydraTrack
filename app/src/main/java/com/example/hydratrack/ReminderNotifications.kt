@@ -14,19 +14,22 @@ import java.util.concurrent.TimeUnit
 
 object ReminderNotifications {
     private const val CHANNEL_ID = "hydratrack_reminders"
+
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Water reminders", NotificationManager.IMPORTANCE_DEFAULT)
+            val channel = NotificationChannel(CHANNEL_ID, "Water reminders", NotificationManager.IMPORTANCE_HIGH)
+            channel.description = "Reminders to take a water break"
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
+
     fun show(context: Context) {
         createChannel(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Time to drink water!")
             .setContentText("Take a short break and have some water.")
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
         context.getSystemService(NotificationManager::class.java).notify(1001, notification)
@@ -35,17 +38,23 @@ object ReminderNotifications {
 
 class WaterReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        ReminderNotifications.show(applicationContext)
+        val prefs = applicationContext.getSharedPreferences("hydratrack", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("reminders", false)) ReminderNotifications.show(applicationContext)
         return Result.success()
     }
 }
 
 object ReminderScheduler {
-    private const val WORK_NAME = "hydratrack_hourly_reminder"
-    fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<WaterReminderWorker>(1, TimeUnit.HOURS).build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+    private const val WORK_NAME = "hydratrack_custom_interval_reminder"
+
+    fun schedule(context: Context, intervalMinutes: Int) {
+        val safeMinutes = intervalMinutes.coerceIn(15, 1440)
+        val request = PeriodicWorkRequestBuilder<WaterReminderWorker>(safeMinutes.toLong(), TimeUnit.MINUTES).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request
+        )
     }
+
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
     }
