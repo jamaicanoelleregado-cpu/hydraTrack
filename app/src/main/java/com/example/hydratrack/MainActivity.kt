@@ -2,6 +2,9 @@ package com.example.hydratrack
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.app.AlarmManager
+import android.content.Intent
+import android.net.Uri
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -104,8 +107,16 @@ class MainActivity : ComponentActivity() {
             fun saveReminder() {
                 prefs.edit().putBoolean("reminders", reminders).putInt("interval_minutes", interval)
                     .putString("active_mode", mode).putInt("start_minutes", start).putInt("end_minutes", end).apply()
-                if (reminders) ReminderScheduler.schedule(this@MainActivity, interval)
-                else ReminderScheduler.cancel(this@MainActivity)
+                if (reminders) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                        if (!alarmManager.canScheduleExactAlarms()) {
+                            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:$packageName")))
+                        }
+                    }
+                    ReminderScheduler.schedule(this@MainActivity, interval)
+                } else ReminderScheduler.cancel(this@MainActivity)
             }
 
             MaterialTheme(colorScheme = lightColorScheme(primary = Teal, background = Paper)) {
@@ -270,7 +281,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     Spacer(Modifier.height(10.dp))
-                                    Text("Android may delay repeating notifications to save battery. The shortest repeating interval supported is 15 minutes.", color = Muted, fontSize = 11.sp)
+                                    Text("Reminders use one scheduled alarm at a time. Exact timing requires allowing Alarms & reminders in Android settings; Android can still apply battery restrictions.", color = Muted, fontSize = 11.sp)
                                 }
                                 else -> {
                                     Text("LOOKING BACK", color = Teal, fontSize = 11.sp, letterSpacing = 2.sp)
