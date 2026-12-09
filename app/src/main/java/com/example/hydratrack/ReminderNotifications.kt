@@ -10,6 +10,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 object ReminderNotifications {
@@ -39,7 +40,21 @@ object ReminderNotifications {
 class WaterReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences("hydratrack", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("reminders", false)) ReminderNotifications.show(applicationContext)
+        if (!prefs.getBoolean("reminders", false)) return Result.success()
+
+        val mode = prefs.getString("active_mode", "Any time") ?: "Any time"
+        val calendar = Calendar.getInstance()
+        val now = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
+        val allowed = when (mode) {
+            "Daytime" -> now in (8 * 60)..(21 * 60)
+            "Custom" -> {
+                val start = prefs.getInt("start_minutes", 8 * 60)
+                val end = prefs.getInt("end_minutes", 22 * 60)
+                if (start <= end) now in start..end else now >= start || now <= end
+            }
+            else -> true
+        }
+        if (allowed) ReminderNotifications.show(applicationContext)
         return Result.success()
     }
 }
