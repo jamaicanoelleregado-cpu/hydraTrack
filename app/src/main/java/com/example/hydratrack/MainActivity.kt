@@ -58,6 +58,13 @@ private fun clockLabel(m: Int): String {
 
 class MainActivity : ComponentActivity() {
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    override fun onResume() {
+        super.onResume()
+        val prefs = getSharedPreferences("hydratrack", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("reminders", false)) {
+            ReminderScheduler.schedule(this, prefs.getInt("interval_minutes", 60))
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ReminderNotifications.createChannel(this)
@@ -248,7 +255,7 @@ class MainActivity : ComponentActivity() {
                                                     Text("⌄", color = Teal)
                                                 }
                                                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                                                    listOf(15, 30, 45, 60, 90, 120, 180, 240).forEach { m ->
+                                                    listOf(1, 2, 5, 10, 15, 30, 45, 60, 90, 120, 180, 240).forEach { m ->
                                                         DropdownMenuItem(text = { Text(intervalLabel(m)) }, onClick = { interval = m; open = false; saveReminder(); note = "Reminder interval saved." })
                                                     }
                                                 }
@@ -281,7 +288,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     Spacer(Modifier.height(10.dp))
-                                    Text("Reminders use one scheduled alarm at a time. Exact timing requires allowing Alarms & reminders in Android settings; Android can still apply battery restrictions.", color = Muted, fontSize = 11.sp)
+                                    Text("For testing, choose 1 minute. Allow HydraTrack under Android Settings > Apps > Special app access > Alarms & reminders. Android may still delay alarms during battery-saving modes.", color = Muted, fontSize = 11.sp)
                                 }
                                 else -> {
                                     Text("LOOKING BACK", color = Teal, fontSize = 11.sp, letterSpacing = 2.sp)
