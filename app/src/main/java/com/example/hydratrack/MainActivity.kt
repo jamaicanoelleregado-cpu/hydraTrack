@@ -91,6 +91,8 @@ class MainActivity : ComponentActivity() {
             var start by remember { mutableIntStateOf(prefs.getInt("start_minutes", 480)) }
             var end by remember { mutableIntStateOf(prefs.getInt("end_minutes", 1320)) }
             var custom by remember { mutableStateOf("") }
+            var goalInput by remember { mutableStateOf(prefs.getInt("goal", 2000).toString()) }
+            var showClearConfirm by remember { mutableStateOf(false) }
             var edit by remember { mutableStateOf<WaterEntry?>(null) }
             var editText by remember { mutableStateOf("") }
             var note by remember { mutableStateOf("") }
@@ -290,7 +292,66 @@ class MainActivity : ComponentActivity() {
                                     Spacer(Modifier.height(10.dp))
                                     Text("For testing, choose 1 minute. Allow HydraTrack under Android Settings > Apps > Special app access > Alarms & reminders. Android may still delay alarms during battery-saving modes.", color = Muted, fontSize = 11.sp)
                                 }
-                                else -> {
+                                4 -> {
+                                    Text("MAKE IT YOURS", color = Teal, fontSize = 11.sp, letterSpacing = 2.sp)
+                                    Text("Settings.", color = Ink, fontSize = 36.sp)
+                                    Text("Manage your daily goal and saved information.", color = Muted)
+                                    Spacer(Modifier.height(16.dp))
+                                    Card(shape = RoundedCornerShape(24.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                                            Text("DAILY WATER GOAL", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
+                                            Text("Set your own target", color = Ink, fontSize = 23.sp)
+                                            OutlinedTextField(
+                                                value = goalInput,
+                                                onValueChange = { value -> if (value.length <= 5 && value.all(Char::isDigit)) goalInput = value },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                label = { Text("Daily goal in ml") },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                singleLine = true
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                            Button(onClick = {
+                                                val value = goalInput.toIntOrNull()
+                                                if (value != null && value in 250..10000) {
+                                                    goal = value
+                                                    prefs.edit().putInt("goal", goal).apply()
+                                                    note = "Daily goal updated."
+                                                } else note = "Enter a goal from 250 to 10,000 ml."
+                                            }, modifier = Modifier.fillMaxWidth()) { Text("Save daily goal") }
+                                            Text("Your goal is a personal tracking target, not medical advice.", color = Muted, fontSize = 11.sp)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                    Card(shape = RoundedCornerShape(24.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                                            Text("YOUR DATA", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
+                                            Text("Keep a copy of your records", color = Ink, fontSize = 22.sp)
+                                            Text("Export your saved water entries as a shareable CSV text.", color = Muted)
+                                            Spacer(Modifier.height(10.dp))
+                                            Button(onClick = {
+                                                val csv = buildString {
+                                                    append("Date,Time,Amount (ml)\n")
+                                                    entries.sortedBy { it.time }.forEach { e ->
+                                                        append(SimpleDateFormat("yyyy-MM-dd,h:mm a,", Locale.getDefault()).format(Date(e.time)))
+                                                        append(e.amount).append("\n")
+                                                    }
+                                                }
+                                                val share = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/csv"
+                                                    putExtra(Intent.EXTRA_SUBJECT, "HydraTrack water history")
+                                                    putExtra(Intent.EXTRA_TEXT, csv)
+                                                }
+                                                startActivity(Intent.createChooser(share, "Export water history"))
+                                            }, modifier = Modifier.fillMaxWidth()) { Text("Export water history") }
+                                            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                                            Text("Clear all water records", color = Peach, fontWeight = FontWeight.SemiBold)
+                                            Text("This removes saved intake entries from this phone.", color = Muted, fontSize = 12.sp)
+                                            OutlinedButton(onClick = { showClearConfirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Clear records", color = Peach) }
+                                        }
+                                    }
+                                    if (note.isNotBlank()) Text(note, color = Teal, modifier = Modifier.padding(top = 8.dp))
+                                }
+                                3 -> {
                                     Text("LOOKING BACK", color = Teal, fontSize = 11.sp, letterSpacing = 2.sp)
                                     Text("Your progress.", color = Ink, fontSize = 36.sp)
                                     Text("Every small step is worth noticing.", color = Muted)
@@ -349,12 +410,28 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         NavigationBar(containerColor = Color.White) {
-                            listOf("Home", "Log water", "Reminders", "History").forEachIndexed { i, label ->
+                            listOf("Home", "Log water", "Reminders", "History", "Settings").forEachIndexed { i, label ->
                                 NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text("0" + (i + 1), color = if (tab == i) Peach else Muted, fontSize = 10.sp) }, label = { Text(label, fontSize = 10.sp) })
                             }
                         }
                     }
                 }
+            }
+
+            if (showClearConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showClearConfirm = false },
+                    title = { Text("Clear all records?") },
+                    text = { Text("This permanently removes all saved water entries from this phone. Your daily goal and reminder settings will stay.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            persist(emptyList())
+                            showClearConfirm = false
+                            note = "All water records cleared."
+                        }) { Text("Clear records", color = Peach) }
+                    },
+                    dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") } }
+                )
             }
 
             val selected = edit
