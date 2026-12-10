@@ -1,0 +1,1 @@
+{"name":"HydraTrack","short_name":"HydraTrack","description":"Water intake tracking and reminders","start_url":"./","scope":"./","display":"standalone","background_color":"#f3faf8","theme_color":"#087f78","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
